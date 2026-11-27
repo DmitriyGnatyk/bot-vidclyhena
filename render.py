@@ -54,6 +54,15 @@ def interval_labels(raw: str, intervals: list[tuple[int, int]]) -> list[str]:
     return [raw] if raw and raw != "—" else []
 
 
+def fmt_duration(intervals: list[tuple[int, int]]) -> str:
+    """Сумарна тривалість відключень: '4 год', '2 год 30 хв', '45 хв'."""
+    total = sum(b - a for a, b in intervals)
+    h, m = divmod(total, 60)
+    if h and m:
+        return f"{h} год {m} хв"
+    return f"{h} год" if h else f"{m} хв"
+
+
 def parse_date(text: str) -> date | None:
     try:
         return datetime.strptime(text.strip()[:10], "%d.%m.%Y").date()
@@ -92,10 +101,11 @@ def demo_days(seed: int, today: date) -> list[dict]:
 # ───────────────────────── Дизайн ─────────────────────────
 CSS = """
 :root{
-  --bg:#0b1020; --card:#131a2e; --line:rgba(255,255,255,.07);
-  --text:#f3f6ff; --muted:#8d99b8;
-  --on:rgba(52,211,153,.20); --on-text:#34d399;
-  --off1:#ff6b81; --off2:#e11d48;
+  --bg:#0b1020; --card:#131a2e; --line:rgba(255,255,255,.08);
+  --text:#f5f7ff; --muted:#8d99b8;
+  --ok:#34d399; --ok-bg:rgba(52,211,153,.08); --ok-line:rgba(52,211,153,.22);
+  --off:#ff6b81; --off-bg:rgba(255,107,129,.10); --off-line:rgba(255,107,129,.35);
+  --chip:rgba(255,107,129,.18); --chip-text:#ffb3c0;
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{background:var(--bg)}
@@ -107,42 +117,37 @@ body{
   width:720px;margin:0 auto;padding:28px 24px 22px;
   background:linear-gradient(180deg,#101a3a 0,var(--bg) 280px);
 }
-.top{display:flex;align-items:center;gap:14px;margin-bottom:20px}
-.logo{width:50px;height:50px;border-radius:15px;display:grid;place-items:center;
+.top{display:flex;align-items:center;gap:14px;margin-bottom:22px}
+.logo{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;
   background:linear-gradient(135deg,#fbbf24,#f97316)}
-.top h1{font-size:27px;font-weight:800;letter-spacing:-.01em;line-height:1.1}
+.top h1{font-size:28px;font-weight:800;letter-spacing:-.01em;line-height:1.1}
 .top p{color:var(--muted);font-size:15px;margin-top:4px}
 .stamp{margin-left:auto;text-align:right}
 .stamp small{display:block;color:var(--muted);font-size:13px}
-.stamp strong{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
+.stamp strong{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
 
-.day{background:var(--card);border:1px solid var(--line);border-radius:22px;
-  padding:20px 22px 14px;margin-bottom:16px}
-.dh{display:flex;align-items:center;gap:10px;margin-bottom:16px}
-.dh h2{font-size:23px;font-weight:700}
-.dh .dt{color:var(--muted);font-size:17px}
-.pill{font-size:12px;font-weight:800;padding:4px 10px;border-radius:99px;
+.day{background:var(--card);border:1px solid var(--line);border-radius:24px;
+  padding:20px 18px 18px;margin-bottom:16px}
+.dh{display:flex;align-items:center;gap:10px;margin:0 4px 16px}
+.dh h2{font-size:25px;font-weight:800}
+.dh .dt{color:var(--muted);font-size:18px}
+.pill{font-size:12px;font-weight:800;padding:5px 11px;border-radius:99px;
   background:rgba(251,191,36,.16);color:#fbbf24;text-transform:uppercase;letter-spacing:.05em}
 .dh .cnt{margin-left:auto;color:var(--muted);font-size:14px}
 
-.row{display:flex;align-items:center;gap:12px;min-height:38px;padding:3px 0}
-.row.g{margin-top:7px;padding-top:10px;border-top:1px solid var(--line)}
-.q{flex:0 0 44px;text-align:center;font-weight:700;font-size:16px;padding:4px 0;
-  border-radius:9px;background:rgba(255,255,255,.06)}
-.bar{position:relative;flex:1;height:20px;border-radius:7px;background:var(--on);overflow:hidden}
-.bar::after{content:"";position:absolute;inset:0;
-  background-image:linear-gradient(90deg,rgba(11,16,32,.55) 1px,transparent 1px);
-  background-size:calc(100% / 24) 100%}
-.bar i{position:absolute;top:0;bottom:0;border-radius:5px;z-index:1;
-  background:linear-gradient(180deg,var(--off1),var(--off2))}
-.t{flex:0 0 168px;font-size:16px;font-weight:600;line-height:1.3;font-variant-numeric:tabular-nums}
-.t.free{color:var(--on-text);font-weight:500;opacity:.85}
-
-.axis{min-height:22px;padding:0}
-.axis .q{background:none}
-.ax{position:relative;flex:1;height:18px;color:var(--muted);font-size:13px;font-weight:600}
-.ax span{position:absolute;top:0;transform:translateX(-50%)}
-.axis .t{font-size:13px;font-weight:600;color:var(--muted)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{position:relative;border-radius:16px;padding:12px 14px 13px 18px;overflow:hidden;
+  border:1px solid var(--ok-line);background:var(--ok-bg)}
+.tile::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--ok)}
+.tile.off{border-color:var(--off-line);background:var(--off-bg)}
+.tile.off::before{background:var(--off)}
+.th{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:8px}
+.th b{font-size:19px;font-weight:800;letter-spacing:-.01em}
+.th span{font-size:13px;font-weight:600;color:var(--muted)}
+.tm{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.tm span{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;
+  padding:4px 11px;border-radius:10px;background:var(--chip);color:var(--chip-text)}
+.tm.ok span{background:none;padding:4px 0;color:var(--ok);font-size:18px;font-weight:600}
 
 .foot{display:flex;align-items:center;gap:20px;color:var(--muted);font-size:13px;padding:2px 4px 0}
 .foot div{display:flex;align-items:center;gap:7px}
@@ -155,6 +160,27 @@ BOLT = (
     '<svg width="28" height="28" viewBox="0 0 24 24" fill="#0b1020">'
     '<path d="M13.2 2 4.5 13.6h6.1L9.8 22l8.7-11.6h-6.1z"/></svg>'
 )
+
+
+def _tile_html(queue: str, raw: str) -> str:
+    iv = parse_intervals(raw)
+    labels = interval_labels(raw, iv)
+    name = f"Черга {html.escape(queue)}"
+    if not labels:
+        return (
+            f'<div class="tile"><div class="th"><b>{name}</b></div>'
+            '<div class="tm ok"><span>✓ світло є</span></div></div>'
+        )
+    if iv:  # красиві інтервали з пробілами навколо тире
+        chips = [f"{fmt_min(a)} – {fmt_min(b)}" for a, b in iv]
+        dur = f"<span>{fmt_duration(iv)}</span>"
+    else:  # незрозумілий формат — показуємо текст як є
+        chips, dur = labels, ""
+    spans = "".join(f"<span>{html.escape(c)}</span>" for c in chips)
+    return (
+        f'<div class="tile off"><div class="th"><b>{name}</b>{dur}</div>'
+        f'<div class="tm">{spans}</div></div>'
+    )
 
 
 def _day_html(day: dict, today: date) -> str:
@@ -171,35 +197,11 @@ def _day_html(day: dict, today: date) -> str:
     with_outage = sum(1 for _, raw in day["slots"] if parse_intervals(raw))
     cnt = f"відключення: {with_outage} з {total} черг" if with_outage else "відключень немає"
 
-    axis = "".join(
-        f'<span style="left:{h / 24 * 100:.4f}%">{h}</span>' for h in range(0, 24, 3)
-    )
-    rows = [
-        f'<div class="row axis"><div class="q"></div><div class="ax">{axis}</div>'
-        '<div class="t">Час відключень</div></div>'
-    ]
-    for i, (queue, raw) in enumerate(day["slots"]):
-        iv = parse_intervals(raw)
-        segs = "".join(
-            f'<i style="left:{a / 1440 * 100:.4f}%;width:{(b - a) / 1440 * 100:.4f}%"></i>'
-            for a, b in iv
-        )
-        labels = interval_labels(raw, iv)
-        if labels:
-            cell = '<div class="t">' + "<br>".join(html.escape(x) for x in labels) + "</div>"
-        else:
-            cell = '<div class="t free">✓ світло є</div>'
-        grp = " g" if i and i % 2 == 0 else ""  # x.1 і x.2 — одна група
-        rows.append(
-            f'<div class="row{grp}"><div class="q">{html.escape(queue)}</div>'
-            f'<div class="bar">{segs}</div>{cell}</div>'
-        )
-
+    tiles = "".join(_tile_html(q, raw) for q, raw in day["slots"])
     return (
         f'<section class="day"><div class="dh"><h2>{html.escape(title)}</h2>'
         f'<span class="dt">{html.escape(sub)}</span>{pill}<span class="cnt">{cnt}</span></div>'
-        + "".join(rows)
-        + "</section>"
+        f'<div class="grid">{tiles}</div></section>'
     )
 
 
@@ -220,8 +222,8 @@ def render_html(days: list[dict], stamp: str, today: date | None = None) -> str:
   </div>
   {body}
   <div class="foot">
-    <div><u style="background:linear-gradient(180deg,var(--off1),var(--off2))"></u>немає світла</div>
-    <div><u style="background:var(--on)"></u>світло є</div>
+    <div><u style="background:var(--off)"></u>немає світла</div>
+    <div><u style="background:var(--ok)"></u>світло є</div>
     <span class="src">⚡ Дорожній Прогноз</span>
   </div>
 </div>
