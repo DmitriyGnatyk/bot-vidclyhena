@@ -818,6 +818,7 @@ async def cmd_grafic(message: Message, bot: Bot) -> None:
             )
 
         state.messages.append(Tracked(message.chat.id, sent.message_id, thread_id, is_photo))
+        state.last_hash = schedule.hash
         state.save()
 
 
